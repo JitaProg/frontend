@@ -1,0 +1,105 @@
+.recorrido {
+  --recorrido-papel: #f8f6eb;
+  --recorrido-hoja: #4b5b38;
+  --recorrido-trigo: #e9ca74;
+  --recorrido-margen: clamp(1rem, 5.4vw, 5.25rem);
+  --recorrido-rotulo: 'Bitter Variable', Georgia, serif;
+  --recorrido-scroll: calc(var(--recorrido-cabecera, 4.8125rem) + .75rem);
+
+  padding-block: clamp(2.5rem, 6vw, 5.25rem);
+  scroll-margin-block-start: var(--recorrido-scroll);
+  background: var(--recorrido-hoja);
+  color: var(--recorrido-papel);
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+}
+.recorrido .recorrido-marco {
+  inline-size: min(100% - var(--recorrido-margen) * 2, 76rem);
+  margin-inline: auto;
+}
+.recorrido :is(h2, h3) {
+  font-family: var(--recorrido-rotulo);
+  text-wrap: balance;
+}
+.recorrido h2 {
+  font-size: clamp(2.15rem, 5.8vw, 4.7rem);
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  font-weight: 780;
+}
+.recorrido h3 {
+  font-size: clamp(1.2rem, 2.45vw, 1.8rem);
+  line-height: 1.17;
+  letter-spacing: -.02em;
+  font-weight: 700;
+}
+.recorrido :focus-visible, .recorrido:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.recorrido:focus-visible { outline-offset: -5px; }
+.recorrido .recorrido-encabezado {
+  display: grid;
+  align-items: end;
+  gap: .9rem 2rem;
+  margin-block-end: clamp(1.4rem, 4vw, 2.9rem);
+}
+.recorrido :is(.recorrido-rotulo, .recorrido-numero) {
+  display: block;
+  color: var(--recorrido-trigo);
+  font-size: .76rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.recorrido .recorrido-rotulo { margin-block-end: .65rem; }
+.recorrido .recorrido-encabezado > p { max-inline-size: 32ch; }
+.recorrido .recorrido-panel { display: grid; gap: 1.25rem clamp(1.35rem, 3vw, 3rem); }
+.recorrido .recorrido-escena {
+  align-self: start;
+  overflow: hidden;
+  border: 1px solid #e9ca7480;
+  background: #eadab5;
+}
+.recorrido .recorrido-escena svg { display: block; inline-size: 100%; block-size: auto; }
+.recorrido .recorrido-guia { min-inline-size: 0; align-self: center; }
+.recorrido .recorrido-lista { padding: 0; margin: 0; list-style: none; display: grid; gap: .85rem; }
+.recorrido .recorrido-lista li { padding-block: .8rem .25rem; border-block-start: 1px solid #e9ca7480; scroll-margin-block-start: var(--recorrido-scroll); }
+.recorrido .recorrido-lista h3 { margin-block: .24rem .45rem; }
+.recorrido .recorrido-lista p { max-inline-size: 34ch; }
+.recorrido .recorrido-hitos { display: none; }
+.recorrido .recorrido-salto {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  min-block-size: 2.75rem;
+  margin-block-start: .5rem;
+  scroll-margin-block-start: var(--recorrido-scroll);
+  color: var(--recorrido-trigo);
+  font-size: .89rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+.recorrido [data-cielo-tarde], .recorrido [data-humo] { opacity: 0; }
+
+/* Las etapas comparten espacio pero no se ocultan del árbol accesible. */
+.recorrido [data-animado] .recorrido-lista { gap: 0; }
+.recorrido [data-animado] .recorrido-lista li { grid-area: 1 / 1; }
+.recorrido [data-animado] .recorrido-lista li:not([data-actual]) {
+  opacity: 0;
+  pointer-events: none;
+}
+.recorrido [data-animado] .recorrido-hitos { display: flex; gap: .35rem; margin-block-end: .65rem; }
+.recorrido .recorrido-hitos span {
+  inline-size: 1.15rem;
+  block-size: .21rem;
+  background: var(--recorrido-trigo);
+  opacity: .42;
+}
+.recorrido .recorrido-hitos [data-actual] { opacity: 1; }
+
+@media (min-width: 46rem) {
+  .recorrido :is(.recorrido-encabezado, .recorrido-panel) { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); }
+  .recorrido .recorrido-panel:not([data-animado]) .recorrido-guia { align-self: start; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .recorrido .recorrido-salto:hover { text-underline-offset: .37em; }
+}

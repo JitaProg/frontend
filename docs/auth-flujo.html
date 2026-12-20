@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flux d'autenticació — AgroBotiga</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #202a22; }
+    body { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem; line-height: 1.58; }
+    h1, h2 { color: #234b35; line-height: 1.2; }
+    h1 { border-bottom: 3px solid #dce9dc; padding-bottom: .6rem; }
+    h2 { margin-top: 2rem; }
+    code, pre { background: #f1f4ef; }
+    code { padding: .1rem .25rem; overflow-wrap: anywhere; }
+    pre { padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid #6d946b; }
+    li { margin: .35rem 0; }
+    .note { border-left: 4px solid #a36a3c; padding: .65rem 1rem; background: #faf6f1; }
+    @media print {
+      body { max-width: none; margin: 0; padding: 0; font-size: 10.5pt; }
+      h1, h2 { break-after: avoid; }
+      pre, blockquote, li { break-inside: avoid; }
+      a { color: inherit; text-decoration: none; }
+      @page { margin: 18mm; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Flux d'autenticació: frontend i servidor</h1>
+  <h2>Abast i límits</h2>
+  <p>Aquesta guia descriu el comportament visible del client a <code>Register.jsx</code>, <code>Login.jsx</code> i el gestor de sessió <code>AuthContext.jsx</code>/<code>refreshLock.js</code>. No és una especificació completa de l'API ni audita la implementació del servidor. Els estats HTTP i els codis que no es mapegen explícitament al client es consideren no auditats; no s'hi dedueix el comportament intern del servidor.</p>
+  <p>Els exemples són esquemàtics: no contenen correus, contrasenyes, tokens ni altres valors reals.</p>
+  <h2>Arquitectura</h2>
+  <ul>
+    <li>Els formularis de registre i inici de sessió són pàgines React separades.</li>
+    <li>El registre envia una petició <code>POST</code> al mateix origen. La sessió web la gestiona <code>AuthContext</code>, que publica l'estat del mòdul <code>refreshLock</code>.</li>
+    <li>Les peticions de sessió utilitzen <code>credentials: 'same-origin'</code>, <code>mode: 'same-origin'</code> i la capçalera <code>X-Agrobotiga-Auth: web</code>.</li>
+    <li>El token d'accés es manté a memòria. <code>localStorage</code> només desa un marcador d'estat/epoch/generació per coordinar pestanyes; l'exclusió mútua s'implementa amb Web Locks. El marcador no és el token d'accés.</li>
+  </ul>
+  <h2>Registre</h2>
+  <pre>Formulari → validació local
+  Invàlida → mostra error; no envia
+  Vàlida → POST /api/users/register
+    201 + confirmació vàlida → /login amb registered → avís de compte creat
+    409 → compte amb aquest correu ja existeix
+    422 → revisa camps
+    altra resposta o xarxa → missatge genèric / connexió</pre>
+  <ol>
+    <li>Nom, cognoms, correu, contrasenya, confirmació i acceptació de condicions són obligatoris al formulari. El telèfon és opcional.</li>
+    <li>Abans d'enviar, el client comprova que la contrasenya té almenys 8 caràcters, coincideix amb la confirmació i que, si s'ha indicat telèfon, en treure'n els espais tingui exactament 9 dígits.</li>
+    <li>Envia <code>POST /api/users/register</code> amb <code>Content-Type: application/json</code>. Cos esquemàtic: <code>{"nom":"&lt;nom&gt;","cognoms":"&lt;cognoms&gt;","email":"&lt;correu&gt;","password":"&lt;contrasenya&gt;","telefon":"&lt;opcional&gt;"}</code>. <code>telefon</code> només s'inclou si no és buit.</li>
+    <li>El client tracta <code>201</code> com a registre confirmat només si el cos indica <code>success: true</code> i <code>data._id</code> té format d'identificador de 24 dígits hexadecimals. Aleshores navega a <code>/login</code> amb <code>registered: true</code>; la pantalla mostra l'avís de compte creat.</li>
+    <li><code>409</code> mostra que ja existeix un compte amb aquest correu; <code>422</code> demana revisar els camps. Altres estats no confirmats mostren un missatge genèric; un error de xarxa mostra un avís de connexió.</li>
+    <li>Si el component es desmunta, s'aborta l'espera del client. <strong>Això no desfà ni anul·la un registre que el servidor ja hagi rebut.</strong></li>
+  </ol>
+  <h2>Inici de sessió</h2>
+  <pre>Formulari (correu + contrasenya) → buida contrasenya del formulari
+  → POST /api/users/session/{generation}/login
+    200 + usuari i accessToken vàlids → token a memòria → navega a /
+    401 INVALID_CREDENTIALS → credencials incorrectes
+    403 ACCOUNT_DISABLED → compte desactivat
+    400 VALIDATION_ERROR → revisa correu i contrasenya
+    altres / resposta ambigua → estat interromput o no confirmat</pre>
+  <ol>
+    <li>El formulari valida que correu i contrasenya no siguin buits. En iniciar l'enviament, amaga la contrasenya i la buida del formulari; evita enviaments simultanis.</li>
+    <li><code>login</code> envia un <code>POST</code> a <code>/api/users/session/{generation}/login</code> amb el cos JSON <code>{"email":"&lt;correu&gt;","password":"&lt;contrasenya&gt;"}</code>. La generació és un identificador creat pel client.</li>
+    <li>El transport és del mateix origen i inclou <code>X-Agrobotiga-Auth: web</code>. El client considera vàlida la resposta si és satisfactòria i conté <code>data.user</code> amb <code>_id</code> i <code>nom</code> de tipus cadena, així com <code>data.accessToken</code> no buit i <code>data.expiresIn</code> numèric no negatiu. Amb èxit, manté el token d'accés a memòria i navega a <code>/</code>.</li>
+    <li>La implementació del client està preparada per rebre una cookie de refresh de sessió web; els atributs <code>HttpOnly</code> i <code>SameSite=Strict</code> no es verifiquen des del frontend revisat i no es documenten com a confirmats.</li>
+    <li>Codis mapejats: <code>401 INVALID_CREDENTIALS</code> (credencials incorrectes), <code>403 ACCOUNT_DISABLED</code> (compte desactivat), <code>400 VALIDATION_ERROR</code> (revisa les dades), <code>403 WEB_AUTH_FORBIDDEN</code> i <code>400 AMBIGUOUS_SESSION_COOKIE</code> (missatges específics).</li>
+    <li>La resta de combinacions no tenen un mapping públic complet verificat: el client les tracta com una sessió interrompuda/no confirmada. La taula global d'errors del servidor no s'ha auditat.</li>
+  </ol>
+  <h2>Restauració, refresh i tancament de sessió</h2>
+  <pre>Inici o canvi entre pestanyes → marcador local + Web Lock
+  → POST session/{generation}/refresh → token d'accés a memòria
+  → GET /api/users/me amb Bearer → perfil confirmat: autenticada
+  (quan cal, es repeteix refresh)
+
+Acció de tancament → POST session/{generation}/logout
+  → resposta confirmada: estat local sign-out
+  → no confirmada/perduda: recuperació; no es dona per tancada</pre>
+  <p>En carregar o detectar canvis, el client pot intentar restaurar la sessió amb <code>refresh</code> i després consultar <code>/api/users/me</code> amb el token d'accés. El token renovat es conserva en memòria. Un Web Lock exclusiu serialitza operacions entre pestanyes; <code>localStorage</code> comunica el marcador no sensible. Si el refresh o el perfil no es poden confirmar, la interfície pot oferir tornar a provar la recuperació. El tancament només es marca com a confirmat quan la resposta és correcta.</p>
+  <p class="note">El flux exacte de cookies i totes les respostes possibles de refresh/logout no s'han auditat contra el servidor. El diagrama resumeix el comportament del client confirmat al gestor de sessió.</p>
+  <h2>Imprimir o desar com a PDF</h2>
+  <p>Obre <code>auth-flujo.html</code> en un navegador i tria <strong>Imprimeix → Desa com a PDF</strong>. El document és autònom, sense scripts, fonts ni imatges externes, i incorpora estils d'impressió.</p>
+</body>
+</html>

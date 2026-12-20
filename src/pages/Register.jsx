@@ -114,8 +114,8 @@ export default function Register() {
   }
 
   return (
-    <div className="grid min-h-screen bg-cream lg:grid-cols-2">
-      <div className="order-2 flex min-h-screen flex-col px-5 py-7 sm:px-10 lg:order-1 lg:px-16">
+    <div className="grid min-h-screen bg-cream lg:grid-cols-2 lg:items-stretch">
+      <div className="flex min-h-screen min-w-0 flex-col px-5 py-7 sm:px-10 xl:px-16">
         <div className="flex items-center justify-between lg:hidden">
           <Logo />
           <Link
@@ -339,7 +339,7 @@ export default function Register() {
         </p>
       </div>
 
-      <div className="order-1 lg:order-2">
+      <div className="hidden min-w-0 lg:grid">
         <AuthSide
           badge="Producte de proximitat"
           quote="Comprar de proximitat és la manera més directa de cuidar el nostre territori."

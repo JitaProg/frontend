@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
-import { LayoutGrid, Leaf, Tag } from 'lucide-react'
+import { ChevronDown, Leaf } from 'lucide-react'
 import ProductCard from '../components/ProductCard'
 
 const productLimit = 12
@@ -13,6 +13,7 @@ const maxProductPage = Math.floor(Number.MAX_SAFE_INTEGER / productLimit)
 const productUnits = new Set(['kg', 'l', 'unitat'])
 const loading = { status: 'loading' }
 const allCategory = { id: '', label: 'Tots' }
+const filterControlClass = 'mt-2 block h-12 w-full min-w-0 rounded-full border border-forest-900/15 bg-white/70 pl-4 text-sm text-forest-950 focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-500'
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const searchTerm = (value) => text(value.slice(0, maxNameLength).replace(/\0/g, ''))
 const isObjectId = (value) =>
@@ -347,6 +348,7 @@ export default function Catalog() {
   const result = productState.data
   const lastPage = result?.lastPage
   const filters = [allCategory, ...(categoryState.data ?? [])]
+  const hasUnlistedCategory = categoryId && !filters.some(({ id }) => id === categoryId)
   const pending = showProductLoading || (lastPage !== undefined && page > lastPage)
   const displayedResult = pending ? previousResults?.result : result
   const displayedPage = pending ? previousResults?.page : page
@@ -396,69 +398,59 @@ export default function Catalog() {
       </h1>
       <p className="mt-3 text-ink/65">Descobreix els productes de temporada de la cooperativa.</p>
 
-      <form role="search" className="mt-7" onSubmit={submit}>
-        <label htmlFor="catalog-name" className="block text-sm font-semibold text-forest-950">
-          Nom del producte
-        </label>
-        <input
-          id="catalog-name"
-          type="search"
-          enterKeyHint="search"
-          maxLength={maxNameLength}
-          value={draft}
-          onChange={(event) => changeDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit(event)
-          }}
-          className="mt-2 block w-full rounded-full border border-forest-900/15 bg-white/70 px-4 py-3 text-sm focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-500 sm:max-w-sm"
-        />
-      </form>
-
-      <section aria-labelledby="catalog-categories" className="mt-8">
-        <h2 id="catalog-categories" ref={categoriesTitle} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-forest-950">
-          Categories
-        </h2>
-        <div className="mt-3 flex flex-wrap gap-2.5">
-          {filters.map(({ id, label }) => {
-            const Icon = id ? Tag : LayoutGrid
-            const selected = categoryId === id
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  if (!selected) update({ categoryId: id, page: 1 })
-                }}
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-700 ${
-                  selected
-                    ? 'border-forest-800 bg-forest-800 text-cream shadow-sm'
-                    : 'border-forest-900/10 bg-white/50 text-forest-900/75 hover:border-forest-900/25 hover:bg-white'
-                }`}
-              >
-                <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                {label}
-              </button>
-            )
-          })}
-        </div>
-        <div role="status" className="mt-3 text-sm text-ink/65">
-          {categoryState.status === 'loading' && 'S’estan carregant les categories…'}
-          {categoryState.status === 'success' && !categoryState.data.length && 'No hi ha categories actives.'}
-          {categoryId && !filters.some(({ id }) => id === categoryId) && (
-            <p>Hi ha una categoria seleccionada a l’enllaç. Tria «Tots» per treure el filtre.</p>
-          )}
-        </div>
-        {categoryState.status === 'error' && (
-          <Retry
-            message="No s’han pogut carregar les categories."
-            onRetry={() => {
-              categoriesTitle.current?.focus()
-              setCategoryAttempt((n) => n + 1)
+      <div className="mt-7 grid max-w-3xl items-start gap-4 sm:grid-cols-2 sm:gap-5">
+        <form role="search" className="min-w-0" onSubmit={submit}>
+          <label htmlFor="catalog-name" className="block text-sm font-semibold text-forest-950">
+            Nom del producte
+          </label>
+          <input
+            id="catalog-name"
+            type="search"
+            enterKeyHint="search"
+            maxLength={maxNameLength}
+            value={draft}
+            onChange={(event) => changeDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit(event)
             }}
+            className={`${filterControlClass} pr-4`}
           />
-        )}
-      </section>
+        </form>
+
+        <section aria-labelledby="catalog-categories-title" className="min-w-0">
+          <h2 id="catalog-categories-title" ref={categoriesTitle} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-forest-950">
+            <label htmlFor="catalog-categories" className="block">Categories</label>
+          </h2>
+          <div className="relative">
+            <select
+              id="catalog-categories"
+              value={categoryId}
+              onChange={(event) => update({ categoryId: event.target.value, name: searchTerm(draft), page: 1 })}
+              className={`${filterControlClass} appearance-none truncate pr-10 forced-colors:appearance-auto`}
+            >
+              {hasUnlistedCategory && <option value={categoryId} disabled>Categoria de l’enllaç</option>}
+              {filters.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-950 forced-colors:hidden" />
+          </div>
+          <div role="status" className="text-sm text-ink/65 [&:not(:empty)]:mt-3">
+            {categoryState.status === 'loading' && 'S’estan carregant les categories…'}
+            {categoryState.status === 'success' && !categoryState.data.length && 'No hi ha categories actives.'}
+            {hasUnlistedCategory && (
+              <p>Hi ha una categoria seleccionada a l’enllaç. Tria «Tots» per treure el filtre.</p>
+            )}
+          </div>
+          {categoryState.status === 'error' && (
+            <Retry
+              message="No s’han pogut carregar les categories."
+              onRetry={() => {
+                categoriesTitle.current?.focus()
+                setCategoryAttempt((n) => n + 1)
+              }}
+            />
+          )}
+        </section>
+      </div>
 
       <section aria-labelledby="catalog-results" className="mt-9">
         <h2 id="catalog-results" ref={resultsTitle} tabIndex={-1} className="scroll-mt-24 font-display text-3xl text-forest-950">
@@ -494,7 +486,7 @@ export default function Catalog() {
               className={pending ? 'blur-[2px] opacity-60 motion-safe:transition-[filter,opacity]' : undefined}
             >
               <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {displayedResult.products.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} />)}
+                {displayedResult.products.map((product) => <ProductCard key={product.id} product={product} onAdd={() => addToCart(product)} />)}
               </div>
               <CatalogPagination
                 page={displayedPage}

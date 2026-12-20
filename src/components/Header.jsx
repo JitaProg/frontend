@@ -20,7 +20,7 @@ const navItems = [
   { label: 'Contacte', to: '/#contacte' },
 ]
 
-export default function Header({ cartCount = 0 }) {
+export default function Header({ cartCount = 0, cartOpen, onOpenCart }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user, status, busy, message, recovery, logout, retrySession, sessionEpoch } = useAuth()
   const showGuest = status === 'anonymous'
@@ -108,17 +108,26 @@ export default function Header({ cartCount = 0 }) {
             <button
               ref={cartButton}
               type="button"
-              aria-label={`Cistella, ${cartCount} productes`}
-              title="La cistella estarà disponible en la propera sessió"
-              className="relative grid h-11 w-11 place-items-center rounded-full border border-forest-900/15 bg-white/40 text-forest-900 transition hover:bg-white"
+              aria-label={`Cistella, ${cartCount} ${cartCount === 1 ? 'unitat' : 'unitats'}`}
+              aria-haspopup="dialog"
+              aria-controls="cart-drawer"
+              aria-expanded={cartOpen}
+              onClick={(event) => {
+                setMenuOpen(false)
+                onOpenCart(event.currentTarget)
+              }}
+              className="cart-focus relative grid h-11 w-11 place-items-center rounded-full border border-forest-900/15 bg-white/40 text-forest-900 transition hover:bg-white"
             >
               <ShoppingBasket className="h-5 w-5" strokeWidth={1.8} />
               {cartCount > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-clay px-1 text-[10px] font-bold text-cream">
+                <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-clay px-1 text-[10px] font-bold text-cream">
                   {cartCount}
                 </span>
               )}
             </button>
+            <span className="sr-only" role="status">
+              {cartCount} {cartCount === 1 ? 'unitat' : 'unitats'} a la cistella
+            </span>
 
             {user && (
               <div className="hidden items-center gap-2 lg:flex">
